@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Simulasi DFA - Mesin Peminjaman Buku</title>
+<meta name="claude:search" content="Simulasi DFA (Deterministic Finite Automaton) mesin peminjaman buku perpustakaan dengan animasi. Ada perangkat kiosk animasi, tombol input k, b, p, x, log transisi, diagram state, definisi formal, dan tabel transisi untuk tugas Teori Bahasa dan Otomata.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#F8F3EB; --card:#FFFFFF; --text:#705744; --muted:#8B7865; --line:#E8DCCB; --field:#F5F0E7;
+    --acc:#A4876B; --acc-text:#FFFFFF; --soft:#E8DCCB; --danger:#A4876B; --dsoft:#E8DCCB;
+    --scr:#705744; --scr-text:#F8F3EB; --ok:#A4876B; --err:#A4876B; --info:#CBB69D;
+    --mono:"JetBrains Mono",Consolas,"Courier New",monospace;
+    box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+  }
+  html { color-scheme:light; scroll-padding-top:env(safe-area-inset-top,0px); }
+  * { box-sizing:border-box; }
+  body { margin:0 auto; max-width:760px; padding:22px 16px 40px; background:var(--bg); color:var(--text); font:15px/1.55 "Plus Jakarta Sans","Segoe UI",Arial,sans-serif; -webkit-font-smoothing:antialiased; }
+  h1 { font-size:26px; font-weight:800; letter-spacing:-.02em; line-height:1.2; margin:0 0 22px; text-align:center; }
+  .sub { color:var(--muted); margin:0 0 22px; font-size:14px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:20px; margin-bottom:16px; }
+  h2 { font-size:17px; font-weight:700; margin:0 0 14px; }
+
+  .device { background:var(--field); border:1px solid var(--line); border-radius:18px; padding:14px; }
+  .screen { display:flex; align-items:center; gap:12px; background:var(--scr); color:var(--scr-text); border-radius:12px; padding:12px 14px; margin-bottom:12px; }
+  .screen b { display:block; font:700 15px var(--mono); color:#E8DCCB; }
+  .screen span { font-size:13px; opacity:.85; }
+  .led { width:18px; height:18px; border-radius:50%; background:#64748b; flex:none; transition:background .3s, box-shadow .3s; }
+  .device[data-q="1"] .led { background:#CBB69D; animation:blink 1s steps(2) infinite; }
+  .device[data-q="2"] .led { background:#CBB69D; }
+  .device[data-q="3"] .led { background:#A4876B; }
+  .device[data-q="4"] .led { background:#A4876B; }
+  .zones { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .zone.wide { grid-column:1 / -1; }
+  .zone { position:relative; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 8px 0; text-align:center; overflow:hidden; }
+  .zone small { display:block; font-size:11.5px; color:var(--muted); margin-bottom:6px; }
+  .area { height:112px; position:relative; display:flex; align-items:flex-end; justify-content:center; gap:5px; border-bottom:6px solid #A4876B; }
+  .slot { position:absolute; left:50%; bottom:10px; width:74px; height:8px; margin-left:-37px; background:#705744; border-radius:4px; }
+  .card { position:absolute; left:50%; bottom:16px; width:64px; height:42px; margin-left:-32px; border-radius:7px; background:var(--acc); color:var(--acc-text); font:700 9px var(--mono); display:grid; place-items:center; transform:translateY(-110px) rotate(-10deg); opacity:0; transition:transform .7s cubic-bezier(.34,1.3,.64,1), opacity .3s; }
+  .has-card .card { transform:translateY(10px); opacity:1; }
+  .sp { appearance:none; border:1px solid rgba(65,80,90,.16); border-radius:5px 5px 0 0; width:46px; padding:8px 0; background:var(--c) !important; color:#263238; font:600 11px/1.15 "Plus Jakarta Sans",Arial,sans-serif; writing-mode:vertical-rl; cursor:pointer; transition:transform .25s, opacity .25s, box-shadow .25s; }
+  .sp:hover { background:var(--c); transform:translateY(-6px); }
+  .sp.sel { transform:translateY(-16px); box-shadow:0 0 0 3px #CBB69D; }
+  #shelf { height:128px; gap:8px; }
+  .pilih { font-size:12.5px; color:var(--muted); padding:8px 0; }
+  .sp.out { opacity:0; pointer-events:none; transform:translateY(-24px); }
+  .sp.loan { display:flex; align-items:center; justify-content:center; cursor:default; text-align:center; animation:pop .6s cubic-bezier(.34,1.4,.64,1); }
+  .sp.loan:hover { transform:none; }
+  .tick { position:absolute; top:6px; right:10px; font-size:30px; font-weight:800; color:var(--ok); transform:scale(0); transition:transform .5s cubic-bezier(.34,1.56,.64,1); z-index:2; }
+  .done .tick { transform:scale(1); }
+  .flash .screen { animation:flash .6s ease; }
+  .shake { animation:shake .4s ease; }
+
+  .btns { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+  button { font:inherit; font-size:14px; font-weight:600; padding:10px 15px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--text); cursor:pointer; transition:background .15s, transform .08s; }
+  button:hover { background:var(--field); } button:active { transform:scale(.97); }
+  button:focus-visible { outline:none; box-shadow:0 0 0 4px var(--soft); }
+  button.main { background:var(--acc); border-color:var(--acc); color:var(--acc-text); }
+  button.main:hover { background:var(--acc); filter:brightness(1.1); }
+  button.soft { background:var(--soft); border-color:transparent; color:var(--acc); }
+  button.bad { background:#D8C6AE; border-color:#D8C6AE; color:#705744; box-shadow:0 3px 0 #BDA68B; }
+  button.bad:hover { background:#CBB69D; border-color:#CBB69D; }
+  button:not(.main):not(.soft):not(.bad) { background:#F5F0E7; border-color:#E8DCCB; color:#705744; box-shadow:0 3px 0 #CBB69D; }
+  button:not(.main):not(.soft):not(.bad):hover { background:#E8DCCB; }
+  kbd { font:600 11px var(--mono); background:rgba(127,127,127,.22); border-radius:6px; padding:1px 7px; margin-left:6px; }
+  .hint { font-size:12.5px; color:var(--muted); margin:10px 0 0; }
+
+  #log { margin-top:16px; }
+  #log h3 { font-size:14px; margin:0 0 8px; }
+  #log ul { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
+  #log li { font-size:13.5px; background:var(--field); border:1px solid var(--line); border-radius:10px; padding:7px 11px; animation:slide .35s ease; }
+  #log li:first-child { border-color:var(--acc); }
+  #log code, .def code { font-family:var(--mono); font-weight:600; }
+
+  .scroll { overflow-x:auto; }
+  svg.dia { min-width:600px; width:100%; height:auto; display:block; background:#F5F0E7; border-radius:14px; color:#705744; }
+  .edge path, .edge line { stroke:#A4876B; stroke-width:2; fill:none; marker-end:url(#ar); }
+  .edge.hit path, .edge.hit line { stroke:#CBB69D; stroke-width:4; stroke-dasharray:10 6; marker-end:url(#arh); animation:flow .5s linear infinite; }
+  .lbl { font:600 13px var(--mono); fill:#705744; text-anchor:middle; }
+  .node circle.main { fill:#E8DCCB; stroke:#A4876B; stroke-width:2; transition:fill .3s; }
+  .node circle.ring { fill:none; stroke:#A4876B; stroke-width:2; }
+  .node circle.halo { fill:none; stroke:#CBB69D; stroke-width:3; opacity:0; transform-box:fill-box; transform-origin:center; }
+  .node.cur circle.main { fill:#A4876B; stroke:#A4876B; }
+  .node.cur circle.halo { animation:halo 1.4s ease-out infinite; }
+  .nt { font:700 15px var(--mono); fill:#705744; text-anchor:middle; dominant-baseline:central; }
+  .node.cur .nt { fill:#FFFFFF; }
+
+  .def { background:var(--field); border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin:16px 0; font-size:14px; line-height:1.8; }
+  .def b.t { display:block; margin-bottom:4px; }
+  .box { border:1px solid var(--line); border-radius:12px; overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; font-size:13.5px; }
+  th, td { text-align:left; padding:9px 12px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { background:var(--field); color:var(--muted); font-size:12.5px; font-weight:600; }
+  td.s, td.m { font-family:var(--mono); font-weight:600; }
+  tr:last-child td { border-bottom:none; }
+  tr.cur td.s { color:var(--acc); }
+  td.hit { background:#E8DCCB; animation:flash2 .8s ease; }
+
+  @keyframes pop { from { opacity:0; transform:translateY(-70px) scale(.9); } }
+  @keyframes blink { 50% { opacity:.25; } }
+  @keyframes glow { 0%,100% { box-shadow:none; } 50% { box-shadow:none; } }
+  @keyframes lift { 0% { transform:none; } 40% { transform:translateY(-22px); opacity:.4; } 100% { transform:none; } }
+  @keyframes shake { 20%,60% { transform:translateX(-6px); } 40%,80% { transform:translateX(6px); } }
+  @keyframes flash { 0% { box-shadow:0 0 0 0 rgba(94,234,212,.8); } 100% { box-shadow:0 0 0 14px rgba(94,234,212,0); } }
+  @keyframes flash2 { 0% { background:rgba(251,191,36,.9); } }
+  @keyframes slide { from { opacity:0; transform:translateY(-8px); } }
+  @keyframes flow { to { stroke-dashoffset:-16; } }
+  @keyframes halo { 0% { opacity:.9; transform:scale(1); } 100% { opacity:0; transform:scale(1.7); } }
+  @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
+  @media (max-width:520px) { h1 { font-size:21px; } .zones { gap:6px; } .zone { padding:8px 4px 0; } .sp { width:38px; font-size:10px; } }
+</style>
+</head>
+<body>
+<h1>Simulasi DFA: Mesin Peminjaman Buku</h1>
+
+<section>
+  <h2>1. Simulasi Perangkat</h2>
+  <div class="device" id="device" data-q="0">
+    <div class="screen"><i class="led"></i><div><b id="scrState"></b><span id="scrMsg"></span></div></div>
+    <div class="zones">
+      <div class="zone"><small>Pembaca kartu</small><div class="area"><div class="slot"></div><div class="card"><span>ANGGOTA</span></div></div></div>
+      <div class="zone"><small>Rak buku (klik buku untuk memilih)</small><div class="area" id="shelf"></div><div class="pilih" id="pilih"></div></div>
+      <div class="zone wide"><small>Peminjaman</small><div class="area" id="loan"></div><div class="pilih" id="loanInfo"></div><span class="tick">✓</span></div>
+    </div>
+  </div>
+  <div class="btns">
+    <button class="main" onclick="kirim('k')">Tempel Kartu <kbd>Input: k</kbd></button>
+    <button class="main" onclick="kirim('b')">Scan Buku <kbd>Input: b</kbd></button>
+    <button class="main" onclick="kirim('p')">Pinjam <kbd>Input: p</kbd></button>
+    <button class="bad" onclick="kirim('x')">Batal / Keluar <kbd>Input: x</kbd></button>
+    <button onclick="resetSim()">Reset Simulasi (Ke State Awal q0)</button>
+  </div>
+  <div id="log"><h3>Log Transisi:</h3><ul id="logList"></ul></div>
+</section>
+
+<section>
+  <h2>2. Diagram State &amp; Tabel Transisi DFA</h2>
+  <div class="scroll"><svg class="dia" id="dia" viewBox="0 0 660 305" role="img" aria-label="Diagram state DFA peminjaman buku"></svg></div>
+  <div class="def">
+    <b class="t">Definisi Formal DFA: M = (Q, Σ, δ, q0, F)</b>
+    • <b>Q</b> = {q0 (Siap), q1 (Kartu terbaca), q2 (1 buku), q3 (2 buku), q4 (Selesai)}<br>
+    • <b>Σ</b> = {k (Kartu), b (Buku), p (Pinjam), x (Batal / Keluar)}<br>
+    • <b>q0</b> = State awal (mesin menunggu kartu)<br>
+    • <b>F</b> = {q4} (State akhir / peminjaman berhasil)
+  </div>
+  <div class="box"><table id="tbl"></table></div>
+</section>
+
+<script>
+  var T = [
+    { k:1, b:0, p:0, x:0 },
+    { k:1, b:2, p:1, x:0 },
+    { k:2, b:3, p:4, x:0 },
+    { k:3, b:3, p:4, x:0 },
+    { k:4, b:4, p:4, x:0 }
+  ];
+  var NAMA  = ["Siap", "Kartu terbaca", "1 buku", "2 buku (penuh)", "Selesai"];
+  var PESAN = [
+    "Tempel kartu (k).",
+    "Kartu terbaca. Pilih buku di rak, lalu Scan Buku (b).",
+    "1 buku masuk Peminjaman. Pilih buku lain lalu scan (b) atau pinjam (p).",
+    "Peminjaman penuh (2 buku). Pinjam (p) atau batal (x).",
+    "Peminjaman berhasil! Ambil buku Anda, tekan x untuk selesai."
+  ];
+  var POS = [70, 200, 330, 460, 590];
+  var JUDUL = ["Laskar Pelangi", "Bumi Manusia", "Pemrograman Python", "Struktur Data", "Teori Bahasa & Otomata"];
+  var WARNA = ["#A8D8CC", "#F6D7A7", "#C9C4E8", "#F2B8C6", "#B8D9F0"];
+  var TINGGI = [96, 108, 90, 100, 110];
+  var q = 0, isi = [], pilih = -1;
+
+  function $(id) { return document.getElementById(id); }
+  function anim(el, kelas) { el.classList.remove(kelas); void el.offsetWidth; el.classList.add(kelas); }
+
+  function buatDiagram() {
+    var h = '<defs>' +
+      '<marker id="ar" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#A4876B"/></marker>' +
+      '<marker id="arh" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#CBB69D"/></marker></defs>';
+    h += '<g class="edge"><line x1="8" y1="150" x2="38" y2="150"/></g>';
+    [["0k",100,170,"k"],["1b",230,300,"b"],["2b",360,430,"b"],["3p",490,560,"p"]].forEach(function (l) {
+      h += '<g class="edge" id="e-' + l[0] + '"><line x1="' + l[1] + '" y1="150" x2="' + (l[2] - 1) + '" y2="150"/></g>' +
+           '<text class="lbl" x="' + (l[1] + l[2]) / 2 + '" y="140">' + l[3] + '</text>';
+    });
+    h += '<g class="edge" id="e-2p"><path d="M353 131 C353 20 567 20 567 131"/></g><text class="lbl" x="460" y="34">p</text>';
+    POS.forEach(function (x, i) {
+      var isi = ["k", "b", "p", "x"].filter(function (a) { return T[i][a] === i; });
+      h += '<g class="edge" id="e-s' + i + '"><path d="M' + (x - 12) + ' 123 C' + (x - 30) + ' 70 ' + (x + 30) + ' 70 ' + (x + 12) + ' 123"/></g>' +
+           '<text class="lbl" x="' + x + '" y="72">' + isi.join(", ") + '</text>';
+    });
+    var ex = [0, 92, 78, 62, 48], ey = [0, 170, 179, 179, 170], dd = [0, 40, 70, 100, 130];
+    for (var s = 1; s <= 4; s++) {
+      var sx = POS[s] - 6, d = 179 + dd[s];
+      h += '<g class="edge" id="e-x' + s + '"><path d="M' + sx + ' 179 C' + sx + ' ' + d + ' ' + ex[s] + ' ' + d + ' ' + ex[s] + ' ' + ey[s] + '"/></g>' +
+           '<text class="lbl" x="' + (sx + ex[s]) / 2 + '" y="' + (179 + dd[s] * 0.75 + 16) + '">x</text>';
+    }
+    POS.forEach(function (x, i) {
+      h += '<g class="node" id="n' + i + '"><circle class="halo" cx="' + x + '" cy="150" r="30"/><circle class="main" cx="' + x + '" cy="150" r="30"/>' +
+           (i === 4 ? '<circle class="ring" cx="' + x + '" cy="150" r="24"/>' : '') +
+           '<text class="nt" x="' + x + '" y="150">q' + i + '</text></g>';
+    });
+    $("dia").innerHTML = h;
+  }
+  function buatTabel() {
+    var h = '<tr><th>State (δ)</th><th>Tampilan layar</th><th>Input: k</th><th>Input: b</th><th>Input: p</th><th>Input: x</th></tr>';
+    for (var i = 0; i < 5; i++) {
+      h += '<tr id="r' + i + '"><td class="s">' + (i === 0 ? "→ " : "") + (i === 4 ? "* " : "") + 'q' + i + '</td><td>' + NAMA[i] + '</td>';
+      ["k", "b", "p", "x"].forEach(function (a) { h += '<td class="m" id="c-' + i + '-' + a + '">q' + T[i][a] + '</td>'; });
+      h += '</tr>';
+    }
+    $("tbl").innerHTML = h;
+  }
+
+  function render(edge, s, a) {
+    var dev = $("device");
+    dev.setAttribute("data-q", q);
+    dev.classList.toggle("has-card", q >= 1);
+    dev.classList.toggle("done", q === 4);
+    renderIsi();
+    $("scrState").textContent = "q" + q + " · " + NAMA[q];
+    $("scrMsg").textContent = PESAN[q];
+    for (var i = 0; i < 5; i++) {
+      $("n" + i).setAttribute("class", i === q ? "node cur" : "node");
+      $("r" + i).className = i === q ? "cur" : "";
+    }
+    var edges = document.querySelectorAll(".edge");
+    for (var j = 0; j < edges.length; j++) edges[j].setAttribute("class", "edge");
+    var tds = document.querySelectorAll("td.hit");
+    for (var k = 0; k < tds.length; k++) tds[k].className = "m";
+    if (edge) {
+      var e = $("e-" + edge);
+      if (e) e.setAttribute("class", "edge hit");
+      var c = $("c-" + s + "-" + a);
+      if (c) c.className = "m hit";
+    }
+  }
+
+  function tambahLog(html) {
+    var ul = $("logList");
+    var li = document.createElement("li");
+    li.innerHTML = html;
+    ul.insertBefore(li, ul.firstChild);
+    while (ul.children.length > 6) ul.removeChild(ul.lastChild);
+  }
+
+  function esc(t) { return t.replace(/&/g, "&amp;"); }
+
+  function buatRak() {
+    var h = "";
+    JUDUL.forEach(function (j, i) {
+      h += '<button class="sp" style="--c:' + WARNA[i] + ';height:' + TINGGI[i] + 'px" onclick="pilihBuku(' + i + ')" title="' + esc(j) + '">' + esc(j) + '</button>';
+    });
+    $("shelf").innerHTML = h;
+  }
+
+  function renderIsi() {
+    var loan = $("loan"), lama = loan.children.length;
+    if (lama !== isi.length) {
+      var h = "";
+      isi.forEach(function (n, idx) {
+        h += '<div class="sp loan" style="--c:' + WARNA[n] + ';height:' + TINGGI[n] + 'px;' + (idx < lama ? 'animation:none' : '') + '">' + esc(JUDUL[n]) + '</div>';
+      });
+      loan.innerHTML = h;
+    }
+    $("loanInfo").textContent = isi.length ? "Dipinjam: " + isi.length + " buku" : "Belum ada buku";
+    var sp = document.querySelectorAll("#shelf .sp");
+    for (var j = 0; j < sp.length; j++) {
+      sp[j].classList.toggle("sel", j === pilih);
+      sp[j].classList.toggle("out", isi.indexOf(j) !== -1);
+      sp[j].tabIndex = isi.indexOf(j) !== -1 ? -1 : 0;
+    }
+    $("pilih").textContent = "Dipilih: " + (pilih >= 0 ? JUDUL[pilih] : "belum ada");
+  }
+
+  function pilihBuku(i) {
+    if (isi.indexOf(i) !== -1) return;
+    pilih = (pilih === i) ? -1 : i;
+    renderIsi();
+  }
+
+  function peringatan(teks) {
+    tambahLog('<span style="color:var(--danger)">⚠ ' + teks + '</span>');
+    anim($("device"), "shake");
+  }
+
+  function kirim(a) {
+    var s = q, t = T[s][a];
+    if (a === "b" && (s === 1 || s === 2)) {
+      if (pilih < 0) { peringatan("Pilih buku di rak dulu, lalu tekan Scan Buku (b)."); return; }
+      if (isi.indexOf(pilih) !== -1) { peringatan("Buku ini sudah ada di Peminjaman. Pilih buku lain."); return; }
+    }
+    var edge = (a === "x" && s > 0) ? "x" + s : (s === t ? "s" + s : s + a);
+    var ket;
+    if (s === t) ket = "input diabaikan, tetap di q" + s;
+    else if (a === "x") ket = "transaksi selesai / dibatalkan, kembali ke awal";
+    else if (a === "b") { isi.push(pilih); ket = "buku “" + esc(JUDUL[pilih]) + "” masuk ke Peminjaman"; pilih = -1; }
+    else if (a === "p") ket = "peminjaman berhasil: " + esc(isi.map(function (i) { return JUDUL[i]; }).join(", "));
+    else ket = "kartu anggota terbaca";
+    if (t === 0) { isi = []; pilih = -1; }
+    q = t;
+
+    render(edge, s, a);
+    tambahLog("<code>δ(q" + s + ", " + a + ") = q" + t + "</code> — " + ket);
+    anim($("device"), "flash");
+    if (s === t) anim($("device"), "shake");
+  }
+
+  function resetSim() {
+    q = 0; isi = []; pilih = -1;
+    $("logList").innerHTML = "";
+    tambahLog("Sistem berada pada state awal <code>q0</code>.");
+    render(null);
+  }
+
+  document.addEventListener("keydown", function (ev) {
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    var a = ev.key.toLowerCase();
+    if (a === "k" || a === "b" || a === "p" || a === "x") kirim(a);
+  });
+
+  buatDiagram();
+  buatTabel();
+  buatRak();
+  resetSim();
+</script>
+</body>
+</html>
